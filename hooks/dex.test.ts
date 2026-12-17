@@ -70,7 +70,7 @@ describe('pulls', () => {
     const done = pulls(['main', 'allucinato', 'rapput', 'patema'])
     const r = recordPull(done.state, 'solai', [...CANON, 'solai'], NOW)
     expect(r.justCompleted).toBe(true)
-    expect(hofFor(r, 'solai', [...CANON, 'solai'])).toMatch(/Final catch:.*<b>solai<\/b>/)
+    expect(hofFor(r, 'solai', [...CANON, 'solai'])).toContain('Final catch</span><strong>solai</strong>')
   })
 })
 
@@ -153,26 +153,29 @@ describe('hall of fame', () => {
 
   test('carries the stats and one tile per variant', async () => {
     expect(html).toContain('<title>claude-bisio · Hall of Fame</title>')
-    expect(html).toMatch(/Final catch:.*<b>patema<\/b> \(pull #4\)/)
-    expect(html).toMatch(/Longest non-main streak:.*<b>3 pulls<\/b>/)
-    expect(html).toMatch(/Longest streak of main bisio:.*<b>1 pulls<\/b>/)
-    for (const [n, s] of CANON.entries()) expect(html).toContain(`<h3>#0${n + 1} ${s}</h3>`)
+    expect(html).toMatch(/Final catch<\/span><strong>patema<\/strong>.*· pull #4</)
+    expect(html).toContain('Longest non-main streak</dt><dd><b>3 pulls</b>')
+    expect(html).toContain('Longest main streak</dt><dd><b>1 pulls</b>')
+    for (const [n, s] of CANON.entries()) expect(html).toContain(`<h3><span class="dim">#0${n + 1}</span> ${s}</h3>`)
     expect(html).toContain('src="hall-of-fame/04-patema.png"')
     expect(html).toContain('Ada &lt;Lovelace&gt;')
   })
 
-  test('RNG sanity rows carry delta classes', async () => {
-    expect(html).toContain('<h2>RNG sanity</h2>')
-    expect(html).toContain('class="table-wrap table-scroll"')
+  test('cards carry actual vs expected and the delta class', async () => {
     // 4 pulls, even split: main 25% actual vs 45% expected.
-    expect(html).toContain('class="num delta-bad">-20.0%')
+    expect(html).toContain('25.0% <span class="sep">/</span> 45.0%</span><span class="delta-bad">-20.0<')
+  })
+
+  test('only the final catch gets the FINAL badge', async () => {
+    expect(html).toContain('<article class="card legendary"><span class="badge">FINAL</span><div class="art"><img alt="patema"')
+    expect(html.split('class="badge"').length).toBe(2)
   })
 
   test('completion time: a duration, or unknown without a first epoch', async () => {
-    expect(html).toMatch(/Completion time:.*<b>1m 30s<\/b>/)
+    expect(html).toContain('<b>1m 30s</b>completion time')
     const legacy: DexState = { ...pulls(['main', 'allucinato', 'rapput']).state, firstPullEpoch: null }
     const r = recordPull(legacy, 'patema', CANON, NOW)
-    expect(hofFor(r, 'patema')).toContain('Completion time:</span> <b>unknown</b>')
+    expect(hofFor(r, 'patema')).toContain('<b>unknown</b>completion time')
   })
 })
 
