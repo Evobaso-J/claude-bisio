@@ -1,13 +1,13 @@
 # shellcheck shell=sh
-# Weighted-random portrait picker shared between banner.sh and claudiosay.sh.
-# Caller must have sourced banner.config.sh first so BISIO_WEIGHT_* are set.
+# Weighted-random portrait picker for scripts/claudiosay.sh. Weights come from
+# assets/bisio/weights.tsv, the list the mod reads too.
 #
 # Usage: path=$(bisio_pick_portrait "/path/to/assets/bisio")
 #   Prints chosen *.png path on stdout, or nothing if dir missing/empty/all-zero-weight.
 #
 # Files must be named `NN-slug.png` (e.g. `01-main.png`). The `NN-` prefix
-# is the canonical-membership gate alongside positive `BISIO_WEIGHT_<UPPER>`.
-# Unprefixed PNGs are silently skipped.
+# is the canonical-membership gate alongside a positive weight in
+# weights.tsv. Unprefixed PNGs are silently skipped.
 #
 # Subshell body keeps positional-param mutation ("set --") out of the caller.
 
@@ -19,27 +19,13 @@ bisio_pick_portrait() (
     [ -f "$f" ] && set -- "$@" "$f"
   done
   [ "$#" -gt 0 ] || exit 0
-
-  # Build slug<TAB>weight lines for every prefixed png. POSIX-safe lookup of
-  # BISIO_WEIGHT_<UPPER> via eval. Keeps the picker variant-agnostic — drop a
-  # new png in assets/bisio/ and define its weight in banner.config.sh.
-  weights=""
-  for f in "$@"; do
-    base=${f##*/}
-    slug=${base#[0-9][0-9]-}
-    slug=${slug%.png}
-    upper=$(printf '%s' "$slug" | tr '[:lower:]' '[:upper:]')
-    eval "w=\${BISIO_WEIGHT_$upper:-0}"
-    # shellcheck disable=SC2154  # `w` is assigned by the eval above.
-    weights="$weights$slug	$w
-"
-  done
+  [ -f "$dir/weights.tsv" ] || exit 0
 
   # Mix PID with seconds — BSD awk srand() has 1-sec resolution, so
   # back-to-back calls in the same second would otherwise pick the same idx.
   seed=$(( $$ ^ $(date +%s 2>/dev/null || echo 0) ))
   {
-    printf '%s' "$weights"
+    grep -v '^#' "$dir/weights.tsv"
     printf '%s\n' '---'
     printf '%s\n' "$@"
   } | awk -v s="$seed" '

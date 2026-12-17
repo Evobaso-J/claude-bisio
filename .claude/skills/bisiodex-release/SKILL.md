@@ -35,7 +35,7 @@ Done when: 8–12 real image files are downloaded and checked, each one a distin
 ## 3. Cut out and normalise
 
 1. Build the tool once: `swiftc -O $SKILL/scripts/cutout.swift -o $SCRATCH/cutout`. It uses the macOS 14+ Vision foreground mask.
-2. For each candidate, run `cutout src.png cut.png`, then `magick cut.png -trim +repage -resize 480x480\> norm.png`, then `sh bin/trim-bisios.sh norm.png`.
+2. For each candidate, run `cutout src.png cut.png`, then `magick cut.png -trim +repage -resize 480x480\> norm.png`, then `sh scripts/trim-bisios.sh norm.png`.
 3. Look at every result on a dark background. Vision keeps only the subject, so a **halo** around it gets dropped: sun rays, glow, a frame that belongs to the joke. In that case rebuild the mask from colour plus a radial falloff, and union it with the Vision face mask. Recipe that worked for the Teletubbies sun (the yellow channel minus the blue sky):
    ```sh
    magick src.png -fx "min(1,max(0,(min(r,g)-b-0.18)*6))" -blur 0x1.5 -colorspace gray m_y.png
@@ -50,7 +50,7 @@ Done when: every candidate has a `norm.png` that `trim-bisios.sh` reports as con
 
 ## 4. Review gate: approval and names
 
-Write `$SCRATCH/candidates.json` with id, proposed slug, note, warn and png for each candidate. The slug is lowercase letters only and puns on Bisio (`pomodorisio`, `solisio`), and it must describe what is left after the cutout. Build the page with `python3 -I $SKILL/scripts/build_review.py candidates.json <next dex number> review.html`. Each card shows the cutout next to its chafa render with the banner preset (`bin/preview-bisio.sh --chafa`), so the user judges what the terminal will actually show. Flag in the note any candidate whose render loses the face.
+Write `$SCRATCH/candidates.json` with id, proposed slug, note, warn and png for each candidate. The slug is lowercase letters only and puns on Bisio (`pomodorisio`, `solisio`), and it must describe what is left after the cutout. Build the page with `python3 -I $SKILL/scripts/build_review.py candidates.json <next dex number> review.html`. Each card shows the cutout next to its terminal render with the banner's own renderer (`scripts/preview-bisio.sh --render`), so the user judges what the terminal will actually show. Flag in the note any candidate whose render loses the face.
 
 Publish it as an Artifact with `capabilities: {db: {}, user: {}}`. The page saves each choice to the `picks` collection as `{name, approved}`. Users cannot look at local files, so always send candidates through the page. Read the choices back with `ArtifactData` `list` on `picks`.
 
@@ -60,16 +60,16 @@ Done when: the user says the selection is done and `picks` holds their final app
 
 ## 5. Hall of Fame preview
 
-Run `git archive HEAD | tar -x -C $SCRATCH/hofprev`. In that copy, add the approved PNGs as `NN-slug.png`, add a `BISIO_WEIGHT_<SLUG>` for each, and extend `bin/demo-hof.sh` (counts, `dex`, and the total, which is the sum of the counts). Then run `sh bin/demo-hof.sh` there. Screenshot the result to check it before pointing the user to `assets/hof-demo.html`.
+Run `git archive HEAD | tar -x -C $SCRATCH/hofprev`. In that copy, add the approved PNGs as `NN-slug.png`, add a `slug<TAB>weight` line for each to `assets/bisio/weights.tsv`, and add their counts to the mock state in `scripts/demo-hof.mts`. Then run `node scripts/demo-hof.mts` there. Screenshot the result to check it before pointing the user to `assets/hof-demo.html`.
 
 Done when: the new tiles render in the real HOF next to the existing ones.
 
 ## 6. Rarity gate
 
-The tier comes from the weight. The thresholds live in `_bisio_hof_tiles_frag` in `bin/_counter.sh`. Propose a tier and weight for each new Bisio, then show the before and after numbers from:
+The tier comes from the weight. The thresholds live in `tier()` in `hooks/hof.ts`. Propose a tier and weight for each new Bisio, then show the before and after numbers from:
 
 ```sh
-python3 -I $SKILL/scripts/dex_odds.py bin/banner.config.sh slug=weight ...
+python3 -I $SKILL/scripts/dex_odds.py assets/bisio/weights.tsv slug=weight ...
 ```
 
 It prints tier shares, per-variant pull % and the expected number of pulls to complete the dex. Always quote its output rather than doing the sums by hand: hand arithmetic has already shipped wrong numbers once. Flag any jump in completion time; a new Legendary is what moves it most.
@@ -80,21 +80,21 @@ Done when: the user has confirmed a tier for every new Bisio and `dex_odds.py` h
 
 In the worktree:
 1. Copy each PNG to `assets/bisio/NN-slug.png` (`magick f -strip PNG32:f`).
-2. Add `BISIO_WEIGHT_<SLUG>` next to its tier in `bin/banner.config.sh`.
-3. Extend the mock state in `bin/demo-hof.sh`, following the existing pattern.
-4. **Tuning gate.** Ask the user which Bisios to tune, new or already shipped (fixing existing ones is in scope). For each, open `bin/tune-bisio.sh NN-slug.png` in a new iTerm window, since the tuner is an interactive TUI the agent cannot drive:
+2. Add `slug<TAB>weight` next to its tier in `assets/bisio/weights.tsv`.
+3. Extend the mock state in `scripts/demo-hof.mts`, following the existing pattern.
+4. **Tuning gate.** Ask the user which Bisios to tune, new or already shipped (fixing existing ones is in scope). For each, open `scripts/tune-bisio.sh NN-slug.png` in a new iTerm window, since the tuner is an interactive TUI the agent cannot drive:
 ```sh
 osascript <<'E'
 tell application "iTerm2"
   activate
-  create window with default profile command "/bin/zsh -lc 'cd <worktree> && bin/tune-bisio.sh NN-slug.png; exec zsh -l'"
+  create window with default profile command "/bin/zsh -lc 'cd <worktree> && scripts/tune-bisio.sh NN-slug.png; exec zsh -l'"
 end tell
 E
 ```
-   The user saves with `w`. Then build the before/after sheet with `bin/preview-bisio.sh $SCRATCH/tuned.png assets/bisio/src/NN-slug.png assets/bisio/NN-slug.png` and show it. Skip when the user wants no tuning.
-5. Run `bats tests/ > out; echo EXIT=$?` and `shellcheck --severity=error bin/*.sh`.
+   The user saves with `w`. Then build the before/after sheet with `scripts/preview-bisio.sh $SCRATCH/tuned.png assets/bisio/src/NN-slug.png assets/bisio/NN-slug.png` and show it. Skip when the user wants no tuning.
+5. Run `bats tests/ > out; echo EXIT=$?`, `claude plugin test .` and `claude plugin validate .`.
 
-Done when: both checks exit 0, and `git status` shows only the new PNGs, `banner.config.sh`, `demo-hof.sh` and, if anything was tuned, the tuned PNGs, `assets/bisio/src/` and `assets/bisio/recipes.tsv`.
+Done when: all three checks exit 0, and `git status` shows only the new PNGs, `weights.tsv`, `demo-hof.mts` and, if anything was tuned, the tuned PNGs, `assets/bisio/src/` and `assets/bisio/recipes.tsv`.
 
 ## 8. PR
 
@@ -110,6 +110,6 @@ Wait for an explicit go from the user, then:
 3. Merge it only after a second go.
 4. Verify with `gh release view vX.Y.0`.
 
-Users pick the release up through the daily update prompt in `bin/_update_check.sh`.
+Users pick the release up through `/plugin` (marketplace auto-update, or `claude plugin update bisio`).
 
 Done when: `gh release view` shows the new tag.

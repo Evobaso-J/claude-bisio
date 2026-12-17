@@ -1,16 +1,16 @@
 #!/bin/sh
 # shellcheck shell=sh
 # Tune a bisio PNG for terminal rendering. Interactive mode re-renders the
-# variant live through chafa (banner preset) while you nudge brightness,
+# variant live through the banner's renderer while you nudge brightness,
 # saturation, contrast, gamma, sharpening and zoom/pan; saving writes one row
 # to assets/bisio/recipes.tsv and regenerates the asset from its untouched
 # original in assets/bisio/src/, so edits never compound.
 #
-# Requires chafa and ImageMagick v7 (`magick`). Dev helper only; the plugin
-# never calls this. The banner cache is keyed by PNG sha, so a tuned asset
-# re-renders on the next launch without any cache flush.
-# Usage: bin/tune-bisio.sh NN-slug.png           interactive tuner
-#        bin/tune-bisio.sh --apply [NN-slug.png]  regenerate assets from recipes
+# Requires Node 22.18+ and ImageMagick v7 (`magick`). Dev helper only; the
+# plugin never calls this. The banner decodes the PNG on every launch, so a
+# tuned asset shows up on the next one.
+# Usage: scripts/tune-bisio.sh NN-slug.png           interactive tuner
+#        scripts/tune-bisio.sh --apply [NN-slug.png]  regenerate assets from recipes
 set -eu
 
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -19,7 +19,7 @@ src_dir="$bisio_dir/src"
 recipes="$bisio_dir/recipes.tsv"
 neutral="100 100 0 100 0 100 0 0"
 
-for _t in chafa magick; do
+for _t in node magick; do
   command -v "$_t" >/dev/null 2>&1 || { echo "tune-bisio: $_t required" >&2; exit 1; }
 done
 
@@ -42,7 +42,7 @@ apply_recipe() {
     -gamma "$(awk -v g="$_g" 'BEGIN { printf "%.2f", g / 100 }')"
   [ "$_n" -gt 0 ] && set -- "$@" -unsharp "0x$(awk -v n="$_n" 'BEGIN { printf "%.1f", n / 10 }')"
   magick "$@" +channel "$_out"
-  "$repo_dir/bin/trim-bisios.sh" "$_out" >/dev/null
+  "$repo_dir/scripts/trim-bisios.sh" "$_out" >/dev/null
 }
 
 # Recipe row for an asset name, minus the name ("" when untuned).
@@ -80,16 +80,10 @@ if [ "${1:-}" = "--apply" ]; then
   exit 0
 fi
 
-[ "$#" -eq 1 ] || { echo "usage: bin/tune-bisio.sh NN-slug.png | --apply [NN-slug.png...]" >&2; exit 2; }
+[ "$#" -eq 1 ] || { echo "usage: scripts/tune-bisio.sh NN-slug.png | --apply [NN-slug.png...]" >&2; exit 2; }
 name=$(basename "$1")
 asset="$bisio_dir/$name"
 [ -f "$asset" ] || { echo "tune-bisio: $asset not found" >&2; exit 1; }
-
-# shellcheck source=bin/banner.config.sh
-. "$repo_dir/bin/banner.config.sh"
-# shellcheck source=bin/_chafa_args.sh
-. "$repo_dir/bin/_chafa_args.sh"
-chafa_args=$*
 
 tmp=$(mktemp -d)
 saved_tty=$(stty -g </dev/tty)
@@ -120,8 +114,7 @@ while :; do
   # Side panel right of the image when there is room, else below it.
   if [ "$cols" -ge 70 ]; then pcol=$((cols - 28)) iw=$((cols - 30)) ih=$((rows - 1)); else pcol=1 iw=$cols ih=$((rows - 16)); fi
   printf '\033[H\033[2J'
-  # shellcheck disable=SC2086 # chafa_args is a deliberate word-split flag list
-  chafa --size "${iw}x${ih}" $chafa_args "$view"
+  node "$repo_dir/scripts/render-bisio.mts" --size "${iw}x${ih}" "$view"
   [ "$pcol" -eq 1 ] && prow=$((ih + 2)) || prow=2
   pl() { printf '\033[%d;%dH%b' "$prow" "$pcol" "$1"; prow=$((prow + 1)); }
   # pv KEYS LABEL VALUE NEUTRAL: one param row, value in yellow once tuned.

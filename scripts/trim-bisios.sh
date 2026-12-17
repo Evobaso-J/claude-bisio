@@ -3,7 +3,7 @@
 # Bring a bisio PNG into compliance with the two contracts in
 # tests/bisio_assets.bats:
 #   1. height >= width (aspect contract)
-#   2. no horizontal alpha padding (tightness contract — chafa scales the
+#   2. no horizontal alpha padding (tightness contract — the renderer scales the
 #      whole canvas, so transparent left/right columns shrink the figure)
 #
 # Strategy: detect non-conformance via the alpha bbox; if a horizontal pad
@@ -13,7 +13,7 @@
 # conform are skipped with no rewrite — idempotent at the byte level.
 #
 # Requires ImageMagick. Prefers v7 `magick`; falls back to v6 `convert`/`identify`.
-# Usage: bin/trim-bisios.sh assets/bisio/NN-slug.png [more.png...]
+# Usage: scripts/trim-bisios.sh assets/bisio/NN-slug.png [more.png...]
 set -eu
 
 if command -v magick >/dev/null 2>&1; then

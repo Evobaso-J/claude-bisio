@@ -1,7 +1,7 @@
 # AGENTS.md
 
 <!-- exodia:section:overview -->
-**claude-bisio** is a zsh plugin that prints a Claudio Bisio portrait banner before launching the [Claude Code](https://claude.com/claude-code) CLI. Pure POSIX shell, no build step. Ships a `claudiosay` cowsay-style utility and a gamified "Bisiodex" collection layer with a Hall of Fame HTML export on completion. See `README.md` for user-facing docs; `context/architecture/decisions.jsonl` `a001` + `a008` for why the SessionStart-hook approach was abandoned in favor of a shell wrapper.
+**claude-bisio** is a [Claude Code](https://claude.com/claude-code) mod (plugin `bisio`): a TypeScript hooks module that draws a Claudio Bisio portrait banner above Claude's welcome logo, inside its own UI, so it works in the fullscreen TUI too. No build step, no runtime dependencies (PNG decoding and truecolor rendering are in `hooks/`). Ships `/bisio`, `/claudiosay` (plus a standalone shell `scripts/claudiosay.sh`) and a gamified "Bisiodex" collection with a Hall of Fame page on completion. See `README.md` for user-facing docs; `context/architecture/decisions.jsonl` `adr_20261217_172000_b7c2` for why a mod replaced the zsh wrapper.
 
 ## Commands
 
@@ -15,11 +15,11 @@ Route by task type. Read the relevant L2 module, then load L3 data (`.jsonl` / `
 
 | Task type | Load |
 | --------- | ---- |
-| Banner pipeline, render flow, plugin entry, file layout, state/cache paths | `context/architecture/ARCHITECTURE.md` |
-| Shell idioms, env-var contracts, chafa cache scheme, miss handling, testing | `context/patterns/PATTERNS.md` |
-| Bisio variants, Bisiodex, Hall of Fame, in-world naming, `BISIO_DEX_*` semantics | `context/domain/DOMAIN.md` |
-| Install/update flow, CI, oh-my-zsh integration, config knobs, adding a variant | `context/operations/OPERATIONS.md` |
-| Banner doesn't render, terminal-size bails, chafa missing, SessionStart-hook history | `context/debugging/DEBUGGING.md` |
+| Banner pipeline, hooks module, render flow, file layout, store and state paths | `context/architecture/ARCHITECTURE.md` |
+| Module conventions, `$` rules, shell scripts, testing | `context/patterns/PATTERNS.md` |
+| Bisio variants, Bisiodex, Hall of Fame, in-world naming, dex semantics | `context/domain/DOMAIN.md` |
+| Marketplace install/update, CI, release, `userConfig` options, adding a variant | `context/operations/OPERATIONS.md` |
+| Banner doesn't render, terminal-size misses, validation errors, SessionStart-hook history | `context/debugging/DEBUGGING.md` |
 
 ## Behavioral Rules
 
@@ -33,7 +33,7 @@ Route by task type. Read the relevant L2 module, then load L3 data (`.jsonl` / `
 7. **IDs are timestamps.** All L3 entries use the format `{type}_{YYYYMMDD}_{HHMMSS}_{4hex}` where `{type}` is the target file's `_schema` value (first line of the `.jsonl`). This makes IDs sortable and collision-free.
 8. **Context update as final task.** When planning work with a todo list, always add a final step: "Evaluate context update." At that step, walk the §Self-Update Rules table below and decide if any entry should be captured. If nothing qualifies, skip. Do not create entries just to fill the step.
 9. **Operations awareness.** Check `context/operations/OPERATIONS.md` before touching user-visible text, env variables, routing, deploy config, or anything that differs by environment/tenant/variant. When in doubt, open the file.
-10. **Do not run lint, test, or typecheck unless explicitly asked.** CI and pre-commit hooks own these gates. Detected commands in this repo: `shellcheck --severity=error bin/*.sh`, `shellcheck bin/_counter.sh`, `bats tests/`. Running them ad-hoc wastes wall time and muddies terminal output.
+10. **Do not run lint, test, or typecheck unless explicitly asked.** CI and pre-commit hooks own these gates. Detected commands in this repo: `claude plugin validate .`, `claude plugin test .`, `shellcheck --severity=error scripts/*.sh`, `bats tests/`. Running them ad-hoc wastes wall time and muddies terminal output.
 
 ## Self-Update Rules
 
@@ -104,15 +104,15 @@ If two formats fit, prefer `.jsonl`; agents handle line-delimited records more r
 <!-- exodia:section:quick-actions -->
 | Developer says | Action sequence |
 | -------------- | --------------- |
-| "add a variant" | `context/operations/OPERATIONS.md` § Variants → `bin/banner.config.sh` (weight) + `assets/bisio/NN-slug.png`. Full hunt → cutout → approval → release flow: `/bisiodex-release` (`.claude/skills/bisiodex-release/SKILL.md`) |
+| "add a variant" | `context/operations/OPERATIONS.md` § Variants → `assets/bisio/weights.tsv` (weight) + `assets/bisio/NN-slug.png`. Full hunt → cutout → approval → release flow: `/bisiodex-release` (`.claude/skills/bisiodex-release/SKILL.md`) |
 | "banner doesn't render" | `context/debugging/DEBUGGING.md` § Common Topics |
-| "tune / fix a bisio" | `bin/tune-bisio.sh NN-slug.png` (live chafa tuner, recipes in `assets/bisio/recipes.tsv`, originals in `assets/bisio/src/`) → `bin/preview-bisio.sh` for the before/after sheet; see `context/operations/OPERATIONS.md` § Variants |
-| "tweak chafa flags" | `context/operations/OPERATIONS.md` § Configuration → `bin/banner.config.sh` |
-| "what is the dex / hall of fame" | `context/domain/DOMAIN.md` § Entities → `BISIO_COUNTER_SPEC.md` / `BISIO_HOF_SPEC.md` for locked decisions |
-| "why no SessionStart hook" | `context/debugging/DEBUGGING.md` § Common Topics → ADRs `a001` / `a008` + gotchas `g001`–`g011` (do not retry that path) |
-| "test the counter" | `tests/counter.bats` (bats) — see `context/patterns/PATTERNS.md` § Testing for isolation conventions |
-| "auto-update / new-release prompt / version check" | `bin/_update_check.sh` (24h `git ls-remote` cache, dismiss-per-version, sourced by `claude-bisio.plugin.zsh`); tests in `tests/update_check.bats`; opt-out via `CLAUDE_BISIO_CHECK_UPDATES=0` |
-| "release / publish" | `context/operations/OPERATIONS.md` § Deploy — distribution is the `main` branch tip |
+| "tune / fix a bisio" | `scripts/tune-bisio.sh NN-slug.png` (live tuner, recipes in `assets/bisio/recipes.tsv`, originals in `assets/bisio/src/`) → `scripts/preview-bisio.sh` for the before/after sheet; see `context/operations/OPERATIONS.md` § Variants |
+| "tweak the banner size / colors" | `context/operations/OPERATIONS.md` § Configuration → `userConfig` in `.claude-plugin/plugin.json`; layout in `hooks/layout.ts`, rendering in `hooks/art.ts` |
+| "what is the dex / hall of fame" | `context/domain/DOMAIN.md` § Entities → `hooks/dex.ts`, `hooks/hof.ts` |
+| "why no SessionStart hook" | `context/debugging/DEBUGGING.md` § intro → ADRs `a001` / `a008` / `b7c2` (a `ui.render` mod hook is the path that works) |
+| "test the counter" | `hooks/dex.test.ts` via `claude plugin test .` — see `context/patterns/PATTERNS.md` § Testing |
+| "auto-update / migration from zsh" | marketplace updates (`context/operations/OPERATIONS.md` § Deploy); old zsh installs get the notice in `claude-bisio.plugin.zsh` |
+| "release / publish" | `context/operations/OPERATIONS.md` § Deploy — release-please tag + `plugin.json` version |
 
 ## Context Structure
 
@@ -120,19 +120,19 @@ If two formats fit, prefer `.jsonl`; agents handle line-delimited records more r
 ```text
 context/
 ├── architecture/
-│   ├── ARCHITECTURE.md      # render pipeline, entry points, state/cache layout
+│   ├── ARCHITECTURE.md      # hooks module, render pipeline, store/state layout
 │   └── decisions.jsonl      # ADRs
 ├── patterns/
-│   ├── PATTERNS.md          # POSIX sh idioms, env-var contracts, testing
+│   ├── PATTERNS.md          # module conventions, $ rules, shell scripts, testing
 │   └── reviews.jsonl        # PR review checks, migrations, anti-patterns
 ├── domain/
 │   ├── DOMAIN.md            # variants, Bisiodex, Hall of Fame
 │   └── glossary.yaml        # in-world terminology
 ├── operations/
-│   ├── OPERATIONS.md        # install/update, CI, config layers, variants axis
+│   ├── OPERATIONS.md        # marketplace install, CI, release, options, variants axis
 │   └── variants.yaml        # portrait variants registry
 └── debugging/
-    ├── DEBUGGING.md         # diagnose banner/counter/install issues
+    ├── DEBUGGING.md         # diagnose banner/dex/install issues
     ├── gotchas.jsonl        # known footguns
     └── playbooks.jsonl      # symptom → root cause → fix
 ```

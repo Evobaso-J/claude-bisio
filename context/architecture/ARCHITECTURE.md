@@ -1,54 +1,58 @@
 # Architecture
 
 <!-- exodia:section:intro -->
-A zsh plugin that wraps `claude` with a pre-launch banner. Pure shell — no build step, no daemon, no server. The render pipeline runs once per invocation, **before** `claude` itself starts. Decision history: `decisions.jsonl` `a001` (why a wrapper, not a SessionStart hook) and `a008` (the five reverted hook-based attempts).
+A Claude Code mod (plugin `bisio`): a TypeScript hooks module that draws a Claudio Bisio banner inside Claude Code's own terminal UI, above the welcome logo, on both the fullscreen and the main-screen layout. No build step: the engine loads `hooks/register.tsx` directly. Decision history: `decisions.jsonl` `adr_20261217_172000_b7c2` (why a mod replaced the zsh wrapper of `a001`), `a008` (the SessionStart-hook attempts that predate mods).
 
 ## Entry Points & Routing
 
 <!-- exodia:section:routing -->
-Single shell entry point sourced from `~/.zshrc`. The entrypoint defines three functions and one alias; there is no router, no command dispatcher.
-
-### Key Files
-
-- `claude-bisio.plugin.zsh` — defines `claude_with_banner`, `bisio`, `claudiosay`; aliases `claude='claude_with_banner'`. Captures plugin dir at source time via `${0:A:h}` and exports it as `CLAUDE_BISIO_DIR` to subprocesses.
-- `bin/banner.sh` — invoked by `claude_with_banner` and `bisio`. Picks a portrait, renders via chafa with viewport-aware sizing, composes figlet titles, prints Bisiodex status line.
-- `bin/claudiosay.sh` — invoked by `claudiosay`. Side-by-side portrait + speech bubble (cowsay-style).
-
-Gating is identical across `claude_with_banner` and `bisio`: bare invocation only (`$# -eq 0`), interactive stdin and stdout (`[ -t 0 ] && [ -t 1 ]`).
+- `.claude-plugin/plugin.json` — manifest: name `bisio`, version (release-please bumps it), `userConfig` options, `types`.
+- `.claude-plugin/marketplace.json` — makes the repo a marketplace: `/plugin install bisio --marketplace Evobaso-J/claude-bisio`.
+- `hooks/hooks.json` → `hooks/register.tsx` — the hooks module. It hooks:
+  - `session.start`: registers `/bisio` and `/claudiosay`.
+  - `ui.render` on `Welcome`: draws the banner above `next(e)` (Claude's logo). The first live render starts the banner job; until it lands the logo draws alone.
+  - `ui.render` on `Placed`: draws the rows `/bisio` and `/claudiosay` placed with `$.ui.place`.
+  - `command.run` for `bisio` and `claudiosay`: answer their own commands.
+- `claude-bisio.plugin.zsh` — not part of the mod. A migration shim for old zsh installs: prints the install line on bare `claude` (once a day) and keeps the shell `claudiosay`.
+- `scripts/claudiosay.sh` — standalone POSIX shell `claudiosay`, chafa-rendered.
 
 ## Modules & Boundaries
 
 <!-- exodia:section:modules -->
-- `bin/banner.sh` — render orchestrator (portrait pick → terminal probe → layout choice → chafa render → cache → composition → counter hook).
-- `bin/banner.config.sh` — sourced config; `: "${VAR=default}"` form so exported vars win.
-- `bin/_pick_portrait.sh` — weighted-random picker (`bisio_pick_portrait`), variant-agnostic.
-- `bin/_counter.sh` — collection state I/O. Public: `bisio_record_pull`, `bisio_record_miss`, `bisio_announce_completion`. Private: `_bisio_*` helpers, HTML render, awk state machine.
-- `bin/claudiosay.sh` — standalone, reuses picker + chafa cache scheme from banner.sh.
-- `assets/bisio/` — canonical PNGs (`NN-slug.png`); the `NN-` prefix is the canonical-membership gate (see `bin/_counter.sh:197-211`).
-- `assets/title-*.txt` — static figlet titles composed by banner.sh.
-- `tests/counter.bats` — counter logic only; isolates `XDG_STATE_HOME` per test.
+Pure modules (no `$`, importable by tests and by the Node dev scripts):
+- `hooks/inflate.ts` — zlib/DEFLATE decoder (the runtime has no DecompressionStream).
+- `hooks/png.ts` — PNG → 8-bit RGBA (any color type, depth 8/16, non-interlaced).
+- `hooks/art.ts` — alpha-weighted box resize, half-block cells (`▀`/`▄`, fg top, bg bottom, transparent = terminal default), Raster payload, truecolor ANSI for dev previews.
+- `hooks/layout.ts` — side / stacked / solo layout from viewport, titles, image aspect, `reserve`, `maxHeight` (port of the old banner.sh algorithm).
+- `hooks/variants.ts` — `weights.tsv` parsing, canonical set, weighted pick.
+- `hooks/dex.ts` — Bisiodex state machine: pulls, streaks, misses, completion edge, legacy counts.txt import, duration format.
+- `hooks/hof.ts` — Hall of Fame HTML.
+- `hooks/view.ts` — dex line text and padding, `/claudiosay` bubble and wrap.
+- `hooks/base64.ts` — base64 both ways.
+
+`hooks/register.tsx` is the only module that touches `$`: files, store, env, state atoms, drawing. Helpers that take `$` are top-level functions (validation requires it; gotcha `c1a0`).
+
+Shared types live in `types/index.d.ts` (the plugin's state contract; must import nothing, gotcha `c1a1`).
 
 ## State Management
 
 <!-- exodia:section:state -->
-Two filesystem roots, both XDG-compliant. Paths defined in `bin/banner.sh:32-33` and `bin/_counter.sh:10-11`.
-
-- `${XDG_CACHE_HOME:-$HOME/.cache}/claude-bisio/v1-<png_sha>-<flags_sha>/<WxH>.ans` — chafa render cache. Auto-invalidates when PNG bytes or chafa flag string change.
-- `${XDG_STATE_HOME:-$HOME/.local/state}/claude-bisio/` — counts.txt (KV `slug count`, `__metadata` keys), `hall-of-fame.html`, `first-shown` sentinel.
-
-State writes go through `mktemp` + `mv` rename for atomicity (see `bin/_counter.sh:220, 322, 372-379`).
+- `$.store` key `dex` — the Bisiodex (`DexState` in `hooks/dex.ts`, `version: 1`). Shared by every session of the user; written with `ifVersion` and retried, so concurrent launches do not drop pulls. When unset, it is seeded from the zsh plugin's `${XDG_STATE_HOME:-~/.local/state}/claude-bisio/counts.txt` and `first-shown` sentinel, if present.
+- `$.state` atoms (session only, survive a hot reload): `bisio.welcome` (the rendered welcome banner) and `bisio.rows` (placed rows by id). Declared in `types/index.d.ts`.
+- Files: the Hall of Fame goes to `${XDG_STATE_HOME:-~/.local/state}/claude-bisio/hall-of-fame.html` with portrait copies in `hall-of-fame/` beside it (one page would pass the 4 MiB write limit, gotcha `c1a2`). `scripts/claudiosay.sh` reads that path to unlock random portraits.
+- No render cache: decoding and resizing a portrait takes milliseconds.
 
 ## Build
 
 <!-- exodia:section:build -->
-No build step. Distributed as a git clone consumed directly by zsh. `install.sh` clones `$HOME/.claude-bisio` and appends a `source` line to `~/.zshrc`. `update.sh` is `git fetch --quiet origin <ref>` + `git merge --ff-only`.
+None. The engine compiles TS/TSX on load. Releases: release-please tags `vX.Y.Z` and bumps `.claude-plugin/plugin.json` `version` (extra-files in `release-please-config.json`); installed copies update through the marketplace.
 
 ## Runtime Model
 
 <!-- exodia:section:runtime -->
-Synchronous shell pipeline. `claude_with_banner` executes in the foreground in the user's interactive shell, runs `bin/banner.sh` to completion, then `exec`s `command claude "$@"`. There is no concurrency, no background hook, no IPC — the reason the SessionStart hook approach failed (race against Claude Code's TUI renderer; see gotcha `g009`) does not apply here.
+Per session: first `Welcome` render with a viewport → `startWelcome` → `makeBanner` (load assets once, read dex, pick, decode PNG, choose layout, render cells, record pull or miss, maybe write the Hall of Fame) → `update(welcome)` redraws the Welcome site with the banner. Nothing blocks the prompt. The welcome banner is drawn on the terminal surface only (`Raster` is terminal-only); other surfaces get the plain logo.
 
 ## L3 Data
 
 <!-- exodia:section:l3 -->
-- `decisions.jsonl`: Architecture Decision Records for non-obvious choices. See also `BISIO_COUNTER_SPEC.md`, `BISIO_HOF_SPEC.md` at repo root for locked feature decisions.
+- `decisions.jsonl`: Architecture Decision Records for non-obvious choices.

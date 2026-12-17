@@ -1,6 +1,6 @@
 <title>Nuovi Bisio</title>
 <style>
-/* Layout: mirrors the real Hall of Fame (bin/_counter.sh) — dark single theme, mono, gold accents — so each card previews its tile. */
+/* Layout: mirrors the real Hall of Fame (hooks/hof.ts) — dark single theme, mono, gold accents — so each card previews its tile. */
 :root {
   --bg: #0d0d0d; --fg: #d4d4d4; --acc: #ffd700; --dim: #888; --line: #333; --card: #161616;
   --good: #7cc97c; --good-soft: #1b2a1b; --bad: #e57c7c;
@@ -44,7 +44,7 @@ label.name { display: grid; gap: 4px; font-size: 11px; color: var(--dim); text-t
 <div class="wrap">
   <header>
     <h1>Nuovi Bisio avvistati</h1>
-    <p class="lede">Ogni card è già scontornata e normalizzata come finirebbe in <code>assets/bisio/</code>, su sfondo e stile della Hall of Fame, con accanto il render chafa che vedrai nel banner. Spunta quelli da aggiungere e correggi il nome: diventa lo slug del file. Il numero di dex viene assegnato in ordine tra gli approvati.</p>
+    <p class="lede">Ogni card è già scontornata e normalizzata come finirebbe in <code>assets/bisio/</code>, su sfondo e stile della Hall of Fame, con accanto il render che vedrai nel banner. Spunta quelli da aggiungere e correggi il nome: diventa lo slug del file. Il numero di dex viene assegnato in ordine tra gli approvati.</p>
     <div class="bar"><span class="count" id="count">0 approvati</span><span class="status" id="status">Connessione…</span></div>
   </header>
   <div class="grid" id="grid"></div>
@@ -81,7 +81,7 @@ function render() {
     tile.innerHTML = `
       <div class="shot">
         <figure><img class="src" alt=""><figcaption>Immagine</figcaption></figure>
-        <figure><img class="term" alt=""><figcaption>Terminale (chafa)</figcaption></figure>
+        <figure><img class="term" alt=""><figcaption>Terminale</figcaption></figure>
       </div>
       <h3></h3>
       <label class="name">Nome
@@ -93,7 +93,7 @@ function render() {
     tile.querySelector("img.src").src = it.src;
     tile.querySelector("img.src").alt = "Candidato " + it.id;
     tile.querySelector("img.term").src = it.term;
-    tile.querySelector("img.term").alt = "Candidato " + it.id + " renderizzato da chafa nel terminale";
+    tile.querySelector("img.term").alt = "Candidato " + it.id + " renderizzato nel terminale";
     titles[it.id] = tile.querySelector("h3");
     const note = tile.querySelector(".note");
     note.textContent = it.note;

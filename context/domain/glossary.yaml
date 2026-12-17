@@ -4,47 +4,47 @@
 
 entities:
   variant:
-    definition: "A Claudio Bisio portrait. Canonical when the file is named `NN-slug.png` and a positive `BISIO_WEIGHT_<UPPER_SLUG>` is defined."
-    relationship: "Members of Bisiodex. Subject of weighted-random pick on every bare `claude` launch."
-    source: "assets/bisio/, bin/banner.config.sh"
+    definition: "A Claudio Bisio portrait. Canonical when the file is named `NN-slug.png` and `assets/bisio/weights.tsv` gives the slug a positive weight."
+    relationship: "Members of the Bisiodex. Subject of the weighted-random pick on every welcome banner and /bisio."
+    source: "assets/bisio/, assets/bisio/weights.tsv, hooks/variants.ts"
 
   bisiodex:
-    definition: "The user's collection state — which canonical variants have been seen at least once, plus per-variant counts and streak metadata."
-    relationship: "Persisted as KV pairs in counts.txt; surfaced to the banner via BISIO_DEX_* environment variables."
-    source: "bin/_counter.sh, ${XDG_STATE_HOME}/claude-bisio/counts.txt"
+    definition: "The user's collection state: per-variant counts plus streak, miss and first-pull metadata."
+    relationship: "Stored under $.store key `dex`; seeded once from the zsh plugin's counts.txt."
+    source: "hooks/dex.ts:DexState, hooks/register.tsx:readDex"
 
   hall_of_fame:
-    definition: "Self-contained HTML artifact rendered on the launch that completes the Bisiodex (every canonical variant has count > 0)."
-    relationship: "One-time edge trigger; re-armed when a new canonical variant is added after prior completion."
-    source: "bin/_counter.sh:_bisio_render_html, ${XDG_STATE_HOME}/claude-bisio/hall-of-fame.html"
+    definition: "HTML page written on the pull that completes the Bisiodex (every canonical variant has count > 0)."
+    relationship: "One-time edge trigger; re-armed when a new canonical variant is added after completion. Portraits are copied to hall-of-fame/ beside the page."
+    source: "hooks/hof.ts:renderHallOfFame, hooks/register.tsx:writeHallOfFame"
 
   pull:
-    definition: "A banner-rendered launch where a variant was shown to the user."
-    relationship: "Increments the variant's count and updates streak metadata. Recorded by bisio_record_pull."
-    source: "bin/_counter.sh:bisio_record_pull"
+    definition: "A banner that showed a variant (welcome banner or /bisio)."
+    relationship: "Increments the variant's count and updates streaks."
+    source: "hooks/dex.ts:recordPull"
 
   miss:
-    definition: "A banner invocation that bailed before rendering (terminal too small, no /dev/tty, no fitting layout)."
-    relationship: "Counted in the __missed_banner metadata key; surfaced in the Hall of Fame stats."
-    source: "bin/_counter.sh:bisio_record_miss, bin/banner.sh:_bisio_miss_and_exit"
+    definition: "A banner that could not fit the terminal (no layout for the viewport)."
+    relationship: "Counted in DexState.missed; shown in the Hall of Fame stats."
+    source: "hooks/dex.ts:recordMiss, hooks/register.tsx:makeBanner"
 
 concepts:
   canonical_set:
-    definition: "Intersection of (NN-prefixed PNGs in assets/bisio/) and (slugs with positive BISIO_WEIGHT_<UPPER>)."
-    notes: "Recomputed on every bisio_record_pull — orphans (zeroed weight or removed PNG) are pruned from counts.txt on next write. See bin/_counter.sh:197-211."
+    definition: "Intersection of (NN-prefixed PNGs in assets/bisio/) and (slugs with a positive weight in weights.tsv)."
+    notes: "Recomputed on every pull; counts for slugs outside it are pruned."
 
   completion_edge:
-    definition: "The transition `pre_complete=0 -> post_complete=1` within a single bisio_record_pull invocation."
-    notes: "Triggers Hall of Fame render. Idempotent: subsequent pulls do not re-fire unless a new canonical variant has been added that is now uncaught."
+    definition: "A pull after which every canonical variant has been caught, when it was not so before (PullResult.justCompleted)."
+    notes: "Writes the Hall of Fame and shows the celebration line. Fires again only after a new variant is added."
 
   streak:
-    definition: "Consecutive runs of `main` (__main_streak_*) or non-`main` (__nonmain_streak_*) pulls. Reset to 0 on the opposite type, current/longest tracked separately."
-    notes: "Streak slug is hardcoded as `main` in bin/_counter.sh:_BISIO_STREAK_SLUG. Renaming main.png requires updating this constant."
+    definition: "Consecutive runs of `main` or non-`main` pulls, current and longest; also duplicate and all-different runs."
+    notes: "The streak slug is MAIN in hooks/variants.ts. Renaming 01-main.png requires changing it."
 
   layout_mode:
-    definition: "Banner composition layout: `side` (portrait left, titles right), `stacked` (portrait above, titles below), or `solo` (portrait only)."
-    notes: "Auto-picked from terminal size; controlled indirectly by CLAUDE_BISIO_RESERVE and CLAUDE_BISIO_MAX_HEIGHT. See bin/banner.sh:262-318."
+    definition: "Banner composition: `side` (portrait left, titles right), `stacked` (portrait above titles) or `solo` (portrait only)."
+    notes: "Picked from the viewport by hooks/layout.ts; tuned with the `reserve` and `maxHeight` options."
 
   opt_out:
-    definition: "Setting CLAUDE_BISIO_NO_COUNTER=1 short-circuits the counter recorder."
-    notes: "Banner still renders. claudiosay falls back to weighted-random (the main-lock until-completion gate is skipped for opted-out users)."
+    definition: "The `counter` option set to false: no pulls recorded, no dex line."
+    notes: "The banner still renders; /claudiosay draws weighted-random without the main lock. In the shell, CLAUDE_BISIO_NO_COUNTER=1 does the same for claudiosay.sh."
