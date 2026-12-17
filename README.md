@@ -28,6 +28,7 @@ Start `claude` as usual: Bisio is there, above the welcome logo, until the conve
 
 - `/bisio` draws another one, whenever you miss him.
 - `/claudiosay <text>` makes him talk.
+- `/halloffame` opens your Hall of Fame. It shows up once the Bisiodex is complete.
 
 ### 💬 claudiosay
 

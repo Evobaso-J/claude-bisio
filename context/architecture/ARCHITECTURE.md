@@ -9,10 +9,10 @@ A Claude Code mod (plugin `bisio`): a TypeScript hooks module that draws a Claud
 - `.claude-plugin/plugin.json` — manifest: name `bisio`, version (release-please bumps it), `userConfig` options, `types`.
 - `.claude-plugin/marketplace.json` — makes the repo a marketplace: `/plugin install bisio --marketplace Evobaso-J/claude-bisio`.
 - `hooks/hooks.json` → `hooks/register.tsx` — the hooks module. It hooks:
-  - `session.start`: registers `/bisio` and `/claudiosay`.
+  - `session.start`: registers `/bisio` and `/claudiosay`, plus `/halloffame` when the stored dex has `hallOfFame` (and `counter` is on). The banner that completes the dex registers it too.
   - `ui.render` on `Welcome`: draws the banner above `next(e)` (Claude's logo). The first live render starts the banner job; until it lands the logo draws alone.
   - `ui.render` on `Placed`: draws the rows `/bisio` and `/claudiosay` placed with `$.ui.place`.
-  - `command.run` for `bisio` and `claudiosay`: answer their own commands.
+  - `command.run` for `bisio`, `claudiosay` and `halloffame`: answer their own commands. `halloffame` opens the Hall of Fame file with the platform opener (`open`, `xdg-open`, `cmd /c start`) and prints its `file://` URL.
 - `claude-bisio.plugin.zsh` — not part of the mod. A migration shim for old zsh installs: prints the install line on bare `claude` (once a day) and keeps the shell `claudiosay`.
 - `scripts/claudiosay.sh` — standalone POSIX shell `claudiosay`, chafa-rendered.
 

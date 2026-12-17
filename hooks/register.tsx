@@ -155,6 +155,21 @@ async function writeHallOfFame(
   return `file://${path}`
 }
 
+/** The Hall of Fame command, offered once the Bisiodex is complete. */
+async function registerHallOfFame($: $) {
+  await $.command.register({ name: 'halloffame', description: 'Open your Bisio Hall of Fame' })
+}
+
+async function openHallOfFame($: $): Promise<string> {
+  const path = `${await stateDir($)}/hall-of-fame.html`
+  if (!(await exists($, path))) return `No Hall of Fame at ${path}.`
+  const { platform } = await $.session.info()
+  const argv =
+    platform === 'macos' ? ['open', path] : platform === 'windows' ? ['cmd', '/c', 'start', '', path] : ['xdg-open', path]
+  await $.process.run(argv).catch((err: unknown) => $.ui.log(`bisio: Hall of Fame not opened: ${String(err)}`, { to: 'debug' }))
+  return `file://${path}`
+}
+
 async function decode($: $, v: Variant) {
   const { base64 } = await $.fs.read(`${$.plugin.root}/assets/bisio/${v.file}`, { as: 'bytes' })
   return decodePng(decodeBase64(base64))
@@ -219,6 +234,7 @@ async function makeBanner($: $, columns: number, termRows: number): Promise<Bann
         return null
       },
     )
+    if (banner.hallOfFame) await registerHallOfFame($)
   }
   return banner
 }
@@ -340,6 +356,7 @@ export const register: Register = (on, raw) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'bisio', description: 'Show a Bisio banner (counts as a Bisiodex pull)' })
     await $.command.register({ name: 'claudiosay', description: 'Bisio says your text in a speech bubble' })
+    if (options.counter && (await readDex($)).hallOfFame) await registerHallOfFame($)
     return next(e)
   })
 
@@ -380,6 +397,8 @@ export const register: Register = (on, raw) => {
     await place($, { kind: 'banner', banner: b })
     return { isTextDisplayOnly: true }
   })
+
+  on('command.run', { command: 'halloffame' }, async $ => ({ text: await openHallOfFame($), isTextDisplayOnly: true }))
 
   on('command.run', { command: 'claudiosay' }, async ($, e) => {
     const message = e.args.trim()

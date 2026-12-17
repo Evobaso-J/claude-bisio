@@ -25,7 +25,7 @@ Conventions for the TypeScript mod in `hooks/` and the remaining shell in `scrip
 ## API & External Services
 
 <!-- exodia:section:api -->
-Engine nouns used: `$.fs` (assets, legacy state, Hall of Fame), `$.store`, `$.state` atoms, `$.env` (`HOME`, `XDG_STATE_HOME`, `USER`), `$.process.run` (`git config --global user.name` for the Hall of Fame byline), `$.clock`, `$.ui.place` / `resolve` / `log`, `$.command.register`. `claude plugin validate .` lists them.
+Engine nouns used: `$.fs` (assets, legacy state, Hall of Fame), `$.store`, `$.state` atoms, `$.env` (`HOME`, `XDG_STATE_HOME`, `USER`), `$.process.run` (`git config --global user.name` for the Hall of Fame byline, the platform opener for `/halloffame`), `$.session.info` (platform), `$.clock`, `$.ui.place` / `resolve` / `log`, `$.command.register`. `claude plugin validate .` lists them.
 
 The shell `claudiosay` needs `chafa`. The banner needs nothing outside the engine.
 
