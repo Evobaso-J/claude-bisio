@@ -27,7 +27,7 @@ State to reset: the store key `dex` (`$.store`; a JSON file of the plugin's unde
 - **No banner at all** — check the plugin loaded: `claude plugin validate .` passes, `/plugin` lists `bisio`, and a hot-reloading session shows a dim line naming any hook that failed. `claude --debug` has `bisio: banner failed: …` for errors inside the banner job.
 - **Banner missing on a small terminal** — `chooseLayout` returns null under 30×8 cells or when no layout fits; that records a miss. Lower `reserve` / `maxHeight` in `/config` if it misses on a normal terminal.
 - **Banner pushes the prompt off screen** — raise `reserve`.
-- **Only the logo, no banner, on desktop / VS Code** — by design: `Raster` is terminal-only.
+- **No welcome banner on desktop / VS Code** — by design: `Welcome` is raised on the terminal only. On desktop `/bisio` and `/claudiosay` show the portrait as an `Image`; a cloud session or Remote Control viewer shows its alt text; VS Code and mobile draw nothing.
 - **Progress lost or doubled** — every write goes through `changeDex` with `ifVersion`; a raw `$.store.set` elsewhere would race. Legacy import runs only while the `dex` key is unset.
 - **Hall of Fame images broken** — the page needs its `hall-of-fame/` folder beside it; `$.fs.write` refuses pages over 4 MiB (gotcha `c1a2`).
 - **Validation errors after an edit** — `$` passed to a nested function (`c1a0`), an import in `types/index.d.ts` (`c1a1`), a missing `.ts` extension in an import (`c1a6`).

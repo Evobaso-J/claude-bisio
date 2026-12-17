@@ -9,7 +9,7 @@ Conventions for the TypeScript mod in `hooks/` and the remaining shell in `scrip
 - Pure logic goes in a `hooks/<topic>.ts` module with no `$`; `hooks/register.tsx` wires it to the engine. That keeps it testable under `claude plugin test` (no fs there) and importable by `scripts/*.mts`.
 - Imports between hooks modules spell the `.ts` extension (`./png.ts`) so Node's type stripping can run them (gotcha `c1a6`). Types shared with the state contract come from `../types`.
 - Functions that take `$` are top-level declarations in `register.tsx` (gotcha `c1a0`). Module-level `let` state resets on reload; anything that must survive a reload is a `$.state` atom, anything that must survive the session is `$.store`.
-- Drawing: elements come from `$.ui.resolve(e)`; check `'Raster' in el` to narrow to the terminal table before drawing art.
+- Drawing: elements come from `$.ui.resolve(e)`; branch on `e.surface`, not on `'Raster' in el` (gotcha `c1a7`). `forSurface` in `register.tsx` hands the draw functions a Raster only on the terminal; elsewhere `drawArt` shows the PNG as an `Image`.
 - Shell: POSIX sh in `scripts/*.sh`, `#!/bin/sh` for executables, `# shellcheck shell=sh` for sourced helpers (`_pick_portrait.sh`, `_chafa_args.sh`, `chafa.config.sh`). Dev scripts in Node are `.mts`.
 - Asset files use `NN-slug.png`; the two-digit prefix is the canonical-membership gate (ADR `a002`), with a positive weight in `assets/bisio/weights.tsv`.
 
@@ -50,7 +50,7 @@ No telemetry. Failures go to the debug log (`$.ui.log(..., { to: 'debug' })`, vi
 ## Accessibility & i18n (if applicable)
 
 <!-- exodia:section:a11y -->
-- Only the terminal surface draws the banner; desktop, VS Code and mobile see Claude's plain logo.
+- The welcome banner is terminal-only (`Welcome` is raised there alone). The desktop app draws `/bisio` and `/claudiosay` rows with the portrait as an `Image` (alt `Claudio Bisio #NN slug`); VS Code and mobile get nothing, since they would only show the alt.
 - Transparent pixels use the terminal's default background, so light and dark themes both work.
 - No i18n. UI strings are English.
 

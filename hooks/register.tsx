@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, PluginOptions, Register } from 'claude-code'
 
-import type { Art, Banner, Row } from '../types'
+import type { Banner, Portrait, Row } from '../types'
 import { fitColumns, renderArt } from './art.ts'
 import { decodeBase64 } from './base64.ts'
 import { emptyDex, formatDuration, importLegacy, recordMiss, recordPull, type DexState } from './dex.ts'
@@ -11,8 +11,8 @@ import { decodePng } from './png.ts'
 import { canonicalVariants, MAIN, parseWeights, pick, type Variant } from './variants.ts'
 import { bubble, bubbleWidth, dexLine, dexPad, sayColumns } from './view.ts'
 
-const welcome = atom({ plugin: 'bisio', key: 'welcome' } as const, null, { shape: 'welcome-1' })
-const rows = atom({ plugin: 'bisio', key: 'rows' } as const, {}, { shape: 'rows-1' })
+const welcome = atom({ plugin: 'bisio', key: 'welcome' } as const, null, { shape: 'welcome-2' })
+const rows = atom({ plugin: 'bisio', key: 'rows' } as const, {}, { shape: 'rows-2' })
 
 type $ = EngineInterface
 
@@ -157,7 +157,11 @@ async function writeHallOfFame(
 
 async function decode($: $, v: Variant) {
   const { base64 } = await $.fs.read(`${$.plugin.root}/assets/bisio/${v.file}`, { as: 'bytes' })
-  return decodePng(decodeBase64(base64))
+  return { img: decodePng(decodeBase64(base64)), png: base64 }
+}
+
+function portrait(img: ReturnType<typeof decodePng>, png: string, columns: number, v: Variant): Portrait {
+  return { ...renderArt(img, columns), png, alt: `Claudio Bisio #${String(v.dex).padStart(2, '0')} ${v.slug}` }
 }
 
 // ---- the banner ---------------------------------------------------------------
@@ -171,7 +175,7 @@ async function makeBanner($: $, columns: number, termRows: number): Promise<Bann
   const variant = (firstEver && main) || pick(a.variants, Math.random)
   if (!variant) return null
 
-  const img = await decode($, variant)
+  const { img, png } = await decode($, variant)
   const titleWidth = Math.max(widest(a.claudeCode), widest(a.bisio))
   const layout = chooseLayout({
     columns,
@@ -187,7 +191,7 @@ async function makeBanner($: $, columns: number, termRows: number): Promise<Bann
     return null
   }
 
-  const art = renderArt(img, fitColumns(img, layout.width, layout.height))
+  const art = portrait(img, png, fitColumns(img, layout.width, layout.height), variant)
   const banner: Banner = {
     layout: layout.kind,
     art,
@@ -230,7 +234,8 @@ async function makeSay($: $, message: string, columns: number): Promise<Row> {
   const locked = options.counter && !dex.hallOfFame
   const variant = (locked && a.variants.find(v => v.slug === MAIN)) || pick(a.variants, Math.random)
   if (!variant) throw new Error('no portrait found')
-  const art = renderArt(await decode($, variant), sayColumns(columns))
+  const { img, png } = await decode($, variant)
+  const art = portrait(img, png, sayColumns(columns), variant)
   return { kind: 'say', say: { art, bubble: bubble(message, bubbleWidth(columns, art.columns)) } }
 }
 
@@ -251,11 +256,22 @@ async function place($: $, row: Row) {
 
 // ---- drawing -----------------------------------------------------------------
 
-type El = Elements['terminal']
+// The terminal draws cells; the desktop app has no Raster and shows the PNG.
+type El = Pick<Elements['terminal'], 'Box' | 'Text' | 'Link' | 'Image'> & Partial<Pick<Elements['terminal'], 'Raster'>>
 
-function drawArt(el: El, art: Art) {
-  const { Raster } = el
-  return <Raster key="art" columns={art.columns} rows={art.rows} cells={art.cells} />
+/** The elements a surface draws with; Raster only where it is drawn, the terminal. */
+function forSurface(el: El, surface: string): El {
+  const { Box, Text, Link, Image } = el
+  return surface === 'terminal' ? el : { Box, Text, Link, Image }
+}
+
+function drawArt(el: El, art: Portrait) {
+  const { Raster, Image } = el
+  return Raster ? (
+    <Raster key="art" columns={art.columns} rows={art.rows} cells={art.cells} />
+  ) : (
+    <Image key="art" columns={art.columns} rows={art.rows} source={{ png: art.png }} alt={art.alt} />
+  )
 }
 
 function drawTitles(el: El, b: Banner, center: number | null) {
@@ -283,12 +299,13 @@ function drawBanner(el: El, b: Banner) {
           flexDirection="column"
           marginLeft={GUTTER}
           paddingTop={Math.max(0, Math.floor((b.art.rows - titleHeight) / 2))}
+          mono
         >
           {drawTitles(el, b, null)}
         </Box>
       </Box>
     ) : b.layout === 'stacked' ? (
-      <Box key="body" flexDirection="column">
+      <Box key="body" flexDirection="column" mono>
         {drawArt(el, b.art)}
         <Text key="sp"> </Text>
         {drawTitles(el, b, b.art.columns)}
@@ -300,7 +317,7 @@ function drawBanner(el: El, b: Banner) {
     <Box flexDirection="column" marginTop={1} marginBottom={1}>
       {body}
       {b.dex ? (
-        <Text key="dex" color={options.dexColor} bold wrap="clip">
+        <Text key="dex" color={options.dexColor} bold wrap="clip" mono>
           {' '.repeat(b.dex.pad) + b.dex.text}
         </Text>
       ) : null}
@@ -321,7 +338,7 @@ function drawSay(el: El, row: Row & { kind: 'say' }) {
   return (
     <Box flexDirection="row" marginTop={1} marginBottom={1}>
       {drawArt(el, row.say.art)}
-      <Box key="bubble" flexDirection="column" marginLeft={2}>
+      <Box key="bubble" flexDirection="column" marginLeft={2} mono>
         {row.say.bubble.map((l, i) => (
           <Text key={`b${i}`} wrap="clip">
             {l}
@@ -367,10 +384,10 @@ export const register: Register = (on, raw) => {
 
   on('ui.render', { component: 'Placed' }, async ($, e, next) => {
     if (e.props.plugin !== $.plugin.name) return next(e)
-    const el = $.ui.resolve(e)
     const row = (await read($, rows))[e.props.id]
-    // Raster is the terminal's alone; other surfaces get nothing.
-    if (!row || !('Raster' in el)) return next(e)
+    // VS Code and the mobile apps would only show the Image's alt text.
+    if (!row || (e.surface !== 'terminal' && e.surface !== 'desktop')) return next(e)
+    const el = forSurface($.ui.resolve(e), e.surface)
     return row.kind === 'banner' ? drawBanner(el, row.banner) : drawSay(el, row)
   })
 

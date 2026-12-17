@@ -69,7 +69,7 @@ In `/config`, under the plugin's options:
 
 ## 📋 Requirements
 
-- Claude Code with plugin mods, in a terminal (the desktop and IDE apps show the plain logo).
+- Claude Code with plugin mods. The welcome banner is terminal-only; in the desktop app `/bisio` and `/claudiosay` show the portrait as a picture.
 - A terminal with true color for the best look (iTerm2, WezTerm, Ghostty, kitty, recent Terminal.app).
 
 ## 🛠️ Development

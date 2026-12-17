@@ -1,12 +1,15 @@
 /** A portrait as terminal cells: `cells` is a Raster's packed payload. */
 export type Art = { columns: number; rows: number; cells: string }
 
+/** A drawn portrait: terminal cells plus the PNG (base64) other surfaces show as an Image. */
+export type Portrait = Art & { png: string; alt: string }
+
 export type LayoutKind = 'side' | 'stacked' | 'solo'
 
 /** A banner ready to draw: the welcome one, or one /bisio placed. */
 export type Banner = {
   layout: LayoutKind
-  art: Art
+  art: Portrait
   /** The figlet titles' lines; empty in the solo layout. */
   claudeCode: string[]
   bisio: string[]
@@ -17,7 +20,7 @@ export type Banner = {
 }
 
 /** A /claudiosay row: a small portrait and the bubble beside it. */
-export type Say = { art: Art; bubble: string[] }
+export type Say = { art: Portrait; bubble: string[] }
 
 export type Row = { kind: 'banner'; banner: Banner } | { kind: 'say'; say: Say }
 
