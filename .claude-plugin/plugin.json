@@ -1,12 +1,18 @@
 {
   "name": "bisio",
-  "version": "1.4.1",
+  "version": "2.0.0",
   "description": "Claudio Bisio greets you in every Claude Code session: a portrait banner over the welcome logo, a collectible Bisiodex and /claudiosay.",
-  "author": { "name": "Evobaso-J" },
+  "author": {
+    "name": "Evobaso-J"
+  },
   "homepage": "https://github.com/Evobaso-J/claude-bisio",
   "repository": "https://github.com/Evobaso-J/claude-bisio",
   "license": "MIT",
-  "keywords": ["banner", "fun", "bisio"],
+  "keywords": [
+    "banner",
+    "fun",
+    "bisio"
+  ],
   "types": "./types/index.d.ts",
   "userConfig": {
     "reserve": {
