@@ -27,7 +27,7 @@ The "in-world" concepts the plugin presents to the user: variants, the Bisiodex 
 2. Next Claude session: the welcome banner shows **main** (first launch is forced; the dex line is hidden on that launch).
 3. Later sessions draw a weighted-random variant; a first catch shows "New Bisio discovered: #NN slug!" on the dex line.
 4. The session that catches the last variant fills the bar (`N/N`) and shows "All Bisio discovered!" with a link to the Hall of Fame.
-5. `/bisio` draws another banner on demand. `/claudiosay <text>` draws a small Bisio with a speech bubble; it stays **main** until the Hall of Fame exists, unless `counter` is off. The shell `scripts/claudiosay.sh` follows the same lock by checking the Hall of Fame file.
+5. `/bisio` draws another banner on demand. `/claudiosay <text>` draws a small Bisio with a speech bubble; it stays **main** until the Hall of Fame exists, unless `counter` is off. The shell `scripts/claudiosay.sh` follows the same lock by checking the Hall of Fame file. `/halloffame` opens the Hall of Fame; it only exists once the dex is complete.
 6. Users of the old zsh plugin keep their progress: the first run seeds the store from `counts.txt`.
 
 ## Type System
