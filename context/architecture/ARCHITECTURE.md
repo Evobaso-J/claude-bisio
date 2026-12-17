@@ -11,7 +11,7 @@ A Claude Code mod (plugin `bisio`): a TypeScript hooks module that draws a Claud
 - `hooks/hooks.json` → `hooks/register.tsx` — the hooks module. It hooks:
   - `session.start`: registers `/bisio` and `/claudiosay`.
   - `ui.render` on `Welcome`: draws the banner above `next(e)` (Claude's logo). The first live render starts the banner job; until it lands the logo draws alone.
-  - `ui.render` on `Placed`: draws the rows `/bisio` and `/claudiosay` placed with `$.ui.place`.
+  - `ui.render` on `Placed`: draws the rows `/bisio` and `/claudiosay` placed with `$.ui.place`: cells on the terminal, the PNG as an `Image` in the desktop app (rows carry both, `Portrait` in `types/index.d.ts`).
   - `command.run` for `bisio` and `claudiosay`: answer their own commands.
 - `claude-bisio.plugin.zsh` — not part of the mod. A migration shim for old zsh installs: prints the install line on bare `claude` (once a day) and keeps the shell `claudiosay`.
 - `scripts/claudiosay.sh` — standalone POSIX shell `claudiosay`, chafa-rendered.
@@ -50,7 +50,7 @@ None. The engine compiles TS/TSX on load. Releases: release-please tags `vX.Y.Z`
 ## Runtime Model
 
 <!-- exodia:section:runtime -->
-Per session: first `Welcome` render with a viewport → `startWelcome` → `makeBanner` (load assets once, read dex, pick, decode PNG, choose layout, render cells, record pull or miss, maybe write the Hall of Fame) → `update(welcome)` redraws the Welcome site with the banner. Nothing blocks the prompt. The welcome banner is drawn on the terminal surface only (`Raster` is terminal-only); other surfaces get the plain logo.
+Per session: first `Welcome` render with a viewport → `startWelcome` → `makeBanner` (load assets once, read dex, pick, decode PNG, choose layout, render cells, record pull or miss, maybe write the Hall of Fame) → `update(welcome)` redraws the Welcome site with the banner. Nothing blocks the prompt. The welcome banner is drawn on the terminal surface only (`Welcome` is raised there alone). Placed rows also draw in the desktop app, as an `Image`; a desktop in a cloud session or a Remote Control viewer shows the `Image`'s alt instead.
 
 ## L3 Data
 
