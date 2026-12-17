@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.0.0](https://github.com/Evobaso-J/claude-bisio/compare/v1.4.1...v2.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* the zsh wrapper, install.sh, update.sh and the update check are gone. Install with `/plugin install bisio --marketplace Evobaso-J/claude-bisio`. claude-bisio.plugin.zsh now only prints that line and keeps the shell claudiosay.
+
+### Features
+
+* add /halloffame command once the Bisiodex is complete ([#31](https://github.com/Evobaso-J/claude-bisio/issues/31)) ([fa787ee](https://github.com/Evobaso-J/claude-bisio/commit/fa787eed274a0f69dc5e81d880f9ef82a8e9916c))
+* redesign the Hall of Fame as an album page ([#30](https://github.com/Evobaso-J/claude-bisio/issues/30)) ([4aa37a1](https://github.com/Evobaso-J/claude-bisio/commit/4aa37a1614d543f360dda71b3c2fa0a348d6586d))
+* rewrite claude-bisio as a Claude Code mod ([#25](https://github.com/Evobaso-J/claude-bisio/issues/25)) ([6743ca3](https://github.com/Evobaso-J/claude-bisio/commit/6743ca3418eeeabd873394747adb9b82bbe8c1ad))
+
+
+### Bug Fixes
+
+* cut out 08-photo so its black background is transparent ([#27](https://github.com/Evobaso-J/claude-bisio/issues/27)) ([00c326f](https://github.com/Evobaso-J/claude-bisio/commit/00c326f070dc7ced966ca0cc42ef9d7f4c41dd74))
+* replace cropped joestar with full-hair version ([#29](https://github.com/Evobaso-J/claude-bisio/issues/29)) ([e3c3ac3](https://github.com/Evobaso-J/claude-bisio/commit/e3c3ac393c72bbcbf9481b83e100c316b30e4094))
+
 ## [1.4.1](https://github.com/Evobaso-J/claude-bisio/compare/v1.4.0...v1.4.1) (2026-10-20)
 
 
