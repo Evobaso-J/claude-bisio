@@ -1,7 +1,6 @@
 # shellcheck shell=sh
-# Dot-source after bin/banner.config.sh: replaces the positional params with
-# the chafa flags built from CHAFA_*. Shared by banner.sh and the dev helpers
-# (preview-bisio.sh, tune-bisio.sh) so they all render with the same preset.
+# Dot-source after scripts/chafa.config.sh: replaces the positional params
+# with the chafa flags built from CHAFA_*. Used by scripts/claudiosay.sh.
 set --
 [ -n "${CHAFA_SYMBOLS:-}" ]           && set -- "$@" --symbols "$CHAFA_SYMBOLS"
 [ -n "${CHAFA_COLORS:-}" ]            && set -- "$@" --colors "$CHAFA_COLORS"

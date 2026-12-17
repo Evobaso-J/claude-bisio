@@ -6,16 +6,20 @@
 
 set -u
 
-repo_dir="${CLAUDE_BISIO_DIR:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)}"
+# Follow symlinks (e.g. ~/.local/bin/claudiosay) back to the clone.
+self=$0
+while [ -h "$self" ]; do
+  link=$(readlink "$self")
+  case $link in /*) self=$link ;; *) self=$(dirname -- "$self")/$link ;; esac
+done
+repo_dir="${CLAUDE_BISIO_DIR:-$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)}"
 assets_dir="$repo_dir/assets"
 bisio_dir="$assets_dir/bisio"
 
-config_file="$repo_dir/bin/banner.config.sh"
-# shellcheck source=bin/banner.config.sh
-[ -f "$config_file" ] && . "$config_file"
-picker="$repo_dir/bin/_pick_portrait.sh"
-# shellcheck source=bin/_pick_portrait.sh
-[ -f "$picker" ] && . "$picker"
+# shellcheck source=scripts/chafa.config.sh
+. "$repo_dir/scripts/chafa.config.sh"
+# shellcheck source=scripts/_pick_portrait.sh
+. "$repo_dir/scripts/_pick_portrait.sh"
 
 # --- input: $@ wins over stdin; require something ---
 if [ "$#" -gt 0 ]; then
@@ -59,9 +63,9 @@ tmp_raw="${TMPDIR:-/tmp}/claudiosay-raw.$$"
 trap 'rm -f "$tmp_portrait" "$tmp_bubble" "$tmp_raw"' EXIT INT TERM
 
 # --- pick portrait ---
-# Gate: until the user reaches the Hall of Fame, claudiosay is locked to main
-# so rare variants stay a banner-only discovery. CLAUDE_BISIO_NO_COUNTER
-# users opted out of the dex game — give them random as before.
+# Gate: until the user reaches the Hall of Fame (the mod writes it to this
+# path), claudiosay is locked to main so rare variants stay a banner-only
+# discovery. CLAUDE_BISIO_NO_COUNTER users opted out of the dex game.
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/claude-bisio"
 hof_file="$state_dir/hall-of-fame.html"
 png=""
@@ -74,23 +78,13 @@ if [ -z "$png" ] && command -v bisio_pick_portrait >/dev/null 2>&1; then
   png=$(bisio_pick_portrait "$bisio_dir")
 fi
 
-# --- render via chafa (with same cache scheme as banner.sh) ---
+# --- render via chafa, cached per portrait + flags ---
 # chafa is mandatory. Missing chafa, missing PNG, or render failure aborts.
 command -v chafa >/dev/null 2>&1 || { printf 'claudiosay: chafa not found\n' >&2; exit 1; }
 [ -n "$png" ] && [ -f "$png" ]    || { printf 'claudiosay: no portrait found\n' >&2; exit 1; }
 
-set --
-[ -n "${CHAFA_SYMBOLS:-}" ]           && set -- "$@" --symbols "$CHAFA_SYMBOLS"
-[ -n "${CHAFA_COLORS:-}" ]            && set -- "$@" --colors "$CHAFA_COLORS"
-[ -n "${CHAFA_FORMAT:-}" ]            && set -- "$@" --format "$CHAFA_FORMAT"
-[ "${CHAFA_FG_ONLY:-}" = "yes" ]      && set -- "$@" --fg-only
-[ -n "${CHAFA_DITHER:-}" ]            && set -- "$@" --dither "$CHAFA_DITHER"
-[ -n "${CHAFA_DITHER_GRAIN:-}" ]      && set -- "$@" --dither-grain "$CHAFA_DITHER_GRAIN"
-[ -n "${CHAFA_DITHER_INTENSITY:-}" ]  && set -- "$@" --dither-intensity "$CHAFA_DITHER_INTENSITY"
-[ "${CHAFA_INVERT:-}" = "yes" ]       && set -- "$@" --invert
-[ -n "${CHAFA_THRESHOLD:-}" ]         && set -- "$@" --threshold "$CHAFA_THRESHOLD"
-[ -n "${CHAFA_FONT_RATIO:-}" ]        && set -- "$@" --font-ratio "$CHAFA_FONT_RATIO"
-[ -n "${CHAFA_EXTRA:-}" ] && eval "set -- \"\$@\" $CHAFA_EXTRA"
+# shellcheck source=scripts/_chafa_args.sh
+. "$repo_dir/scripts/_chafa_args.sh"
 
 cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/claude-bisio"
 if command -v shasum >/dev/null 2>&1; then

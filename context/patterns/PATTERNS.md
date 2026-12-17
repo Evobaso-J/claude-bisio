@@ -1,59 +1,57 @@
 # Patterns
 
 <!-- exodia:section:intro -->
-Shell idioms used across `bin/`. Read this before introducing new shell code or env vars.
+Conventions for the TypeScript mod in `hooks/` and the remaining shell in `scripts/`. Read before adding code.
 
 ## Component / Module Conventions
 
 <!-- exodia:section:components -->
-- POSIX sh only in `bin/*.sh`. The shebang is `#!/bin/sh` for executables; sourced files (`_counter.sh`, `_pick_portrait.sh`, `banner.config.sh`) carry `# shellcheck shell=sh`.
-- File naming: `bin/_<helper>.sh` for sourced-only files (underscore prefix); plain names for executables.
-- `set -u` at top of executables; `set -eu` for install/update bootstrappers (see `install.sh:16`, `update.sh:13`).
-- Asset files use `NN-slug.<ext>` naming; the two-digit prefix is a canonical-membership gate, not cosmetic. The picker globs `[0-9][0-9]-*.png` and silently skips unprefixed files (see `bin/_pick_portrait.sh:18`, `bin/_counter.sh:201`).
+- Pure logic goes in a `hooks/<topic>.ts` module with no `$`; `hooks/register.tsx` wires it to the engine. That keeps it testable under `claude plugin test` (no fs there) and importable by `scripts/*.mts`.
+- Imports between hooks modules spell the `.ts` extension (`./png.ts`) so Node's type stripping can run them (gotcha `c1a6`). Types shared with the state contract come from `../types`.
+- Functions that take `$` are top-level declarations in `register.tsx` (gotcha `c1a0`). Module-level `let` state resets on reload; anything that must survive a reload is a `$.state` atom, anything that must survive the session is `$.store`.
+- Drawing: elements come from `$.ui.resolve(e)`; check `'Raster' in el` to narrow to the terminal table before drawing art.
+- Shell: POSIX sh in `scripts/*.sh`, `#!/bin/sh` for executables, `# shellcheck shell=sh` for sourced helpers (`_pick_portrait.sh`, `_chafa_args.sh`, `chafa.config.sh`). Dev scripts in Node are `.mts`.
+- Asset files use `NN-slug.png`; the two-digit prefix is the canonical-membership gate (ADR `a002`), with a positive weight in `assets/bisio/weights.tsv`.
 
 ## Reusable Utilities
 
 <!-- exodia:section:utilities -->
-- `bisio_pick_portrait <dir>` — `bin/_pick_portrait.sh`. Weighted-random selection from `assets/bisio/`. Reads `BISIO_WEIGHT_<UPPER>` per slug. Subshell body keeps `set --` mutation out of caller.
-- `bisio_record_pull <slug> <rows> <cols> [back]` — `bin/_counter.sh`. Increments count, updates streaks, exports `BISIO_DEX_*` vars, writes Hall of Fame on completion edge. Idempotent on opt-out (`CLAUDE_BISIO_NO_COUNTER=1`).
-- `bisio_record_miss` — `bin/_counter.sh`. Bumps `__missed_banner` metadata. Called when banner bails before render.
-- `bisio_announce_completion` — `bin/_counter.sh`. No-op unless `BISIO_DEX_JUST_COMPLETED=1` and `BISIO_HOF_URL` set in current process.
-- Config defaults: `: "${VAR=default}"` in `bin/banner.config.sh`. An exported value (including explicit empty string) wins. `export` is required because the renderer runs in a subprocess.
+- `decodePng` (`hooks/png.ts`), `renderArt` / `fitColumns` / `toAnsi` (`hooks/art.ts`), `chooseLayout` (`hooks/layout.ts`).
+- `canonicalVariants`, `pick`, `parseWeights` (`hooks/variants.ts`).
+- `recordPull`, `recordMiss`, `importLegacy`, `formatDuration` (`hooks/dex.ts`); `renderHallOfFame` (`hooks/hof.ts`).
+- `changeDex` (`hooks/register.tsx`) — versioned read-modify-write of the store with retry; use it for every dex write.
+- Shell: `bisio_pick_portrait <dir>` (`scripts/_pick_portrait.sh`), `scripts/_chafa_args.sh` after `scripts/chafa.config.sh`.
 
 ## API & External Services
 
 <!-- exodia:section:api -->
-External commands used: `chafa` (PNG → ANSI; mandatory — banner skips silently if missing), `git` (install/update), `awk`, `stty`, `shasum` / `sha256sum`, `base64`, `mktemp`, `figlet` artifacts (pre-rendered into `assets/title-*.txt`).
+Engine nouns used: `$.fs` (assets, legacy state, Hall of Fame), `$.store`, `$.state` atoms, `$.env` (`HOME`, `XDG_STATE_HOME`, `USER`), `$.process.run` (`git config --global user.name` for the Hall of Fame byline), `$.clock`, `$.ui.place` / `resolve` / `log`, `$.command.register`. `claude plugin validate .` lists them.
 
-Chafa is invoked once per layout decision. Render cache key: `v1-${png_sha:0:8}-${flags_sha:0:8}/${pw}x${ph}.ans`. PNG sha is over the file bytes; flags sha is over the assembled `$*` chafa flag string. Both shas degrade to `nosha` if neither `shasum` nor `sha256sum` is on PATH (see `bin/banner.sh:202-209`).
+The shell `claudiosay` needs `chafa`. The banner needs nothing outside the engine.
 
 ## Authentication
 
 <!-- exodia:section:auth -->
-N/A — purely local plugin, no network calls beyond the user-triggered `git pull` in `update.sh`.
+N/A — local only, no network.
 
 ## Observability / Telemetry (if applicable)
 
 <!-- exodia:section:tracking -->
-No telemetry leaves the machine. Local instrumentation:
-
-- `counts.txt` — per-variant pull counts + `__metadata` keys (`__main_streak_current`, `__main_streak_longest`, `__nonmain_streak_*`, `__missed_banner`).
-- `hall-of-fame.html` — generated on completion edge; embeds variant tiles as base64 data URIs so the file is self-contained.
-- `first-shown` sentinel under `$XDG_STATE_HOME/claude-bisio/` — one-shot flag.
+No telemetry. Failures go to the debug log (`$.ui.log(..., { to: 'debug' })`, visible with `claude --debug`); a failed hook shows as a dim transcript line in sessions that hot-reload the plugin.
 
 ## Testing
 
 <!-- exodia:section:testing -->
-- bats: `bats tests/` (see `tests/counter.bats`). Each test isolates `XDG_STATE_HOME` and a fake repo via `mktemp -d`. Direct function calls (not `run`) when exported `BISIO_DEX_*` vars must propagate.
-- shellcheck: `shellcheck --severity=error bin/*.sh` (errors-only sweep) and `shellcheck bin/_counter.sh` (strict). CI definition: `.github/workflows/test.yml`.
+- Mod: `claude plugin test .` runs `hooks/*.test.ts` in the hooks runtime (`test`/`expect` from `claude-code/testing`, no fs). PNG fixtures are base64 in `hooks/fixtures.ts`.
+- `claude plugin validate .` — manifest, hooks module, types contract, TypeScript errors.
+- Shell and assets: `bats tests/` (aspect, tightness, recipes, weights ↔ portraits, picker) and `shellcheck --severity=error scripts/*.sh`.
+- CI: `.github/workflows/test.yml` runs both jobs.
 
 ## Accessibility & i18n (if applicable)
 
 <!-- exodia:section:a11y -->
-Terminal accessibility:
-- Banner gates on TTY: skipped under non-TTY stdin/stdout (see `claude-bisio.plugin.zsh:7`).
-- Banner is silently skipped when `chafa` is missing (chafa is mandatory; `install.sh` provisions it).
-- Hall of Fame plain-text fallback in `bisio_announce_completion` under non-TTY.
+- Only the terminal surface draws the banner; desktop, VS Code and mobile see Claude's plain logo.
+- Transparent pixels use the terminal's default background, so light and dark themes both work.
 - No i18n. UI strings are English.
 
 ## L3 Data

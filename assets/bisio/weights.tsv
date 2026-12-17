@@ -1,0 +1,23 @@
+# Pull weights for the portraits in assets/bisio/: slug<TAB>weight.
+# Relative integers (they need not sum to 100). A portrait is canonical,
+# a Bisiodex entry, when its file is named NN-slug.png and its weight here
+# is positive; a file missing from this list is never picked.
+# Read by the mod (hooks/variants.ts), scripts/_pick_portrait.sh and the
+# bisiodex-release skill's dex_odds.py.
+main	50
+allucinato	50
+photo	50
+presentabisio	50
+pensierisio	50
+ridisio	50
+hair	30
+joestar	30
+shrek	30
+acchiappisio	30
+palloncisio	20
+pomodorisio	20
+solisio	20
+rapput	20
+notbisio	20
+pate	5
+duxio	5

@@ -1,0 +1,15 @@
+{
+  "name": "claude-bisio",
+  "owner": {
+    "name": "Evobaso-J"
+  },
+  "metadata": {
+    "description": "Claudio Bisio greets you in Claude Code: a welcome banner, /claudiosay and the Bisiodex."
+  },
+  "plugins": [
+    {
+      "name": "bisio",
+      "source": "./"
+    }
+  ]
+}

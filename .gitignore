@@ -5,5 +5,8 @@
 .vscode/
 *.log
 
-# Generated locally by bin/demo-hof.sh for HOF visual iteration.
+# Generated locally by scripts/demo-hof.mts for HOF visual iteration.
 assets/hof-demo.html
+
+# Written by Claude Code when it loads the plugin (editor typings).
+.claude-plugin/types/

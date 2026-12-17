@@ -1,52 +1,35 @@
-# --- Claude CLI startup banner ---
-# Captures plugin dir at source time so the function can locate bin/banner.sh.
+# claude-bisio is now a Claude Code plugin: the banner, the Bisiodex and
+# /claudiosay live inside Claude (see README.md). This file stays only for
+# zsh installs made before the switch: it tells them how to move over, and
+# keeps the shell `claudiosay` working. Safe to delete with its source line.
+
 typeset -g CLAUDE_BISIO_DIR="${0:A:h}"
 
-# Source banner.config.sh in the user's shell so config-file knobs (e.g.
-# CLAUDE_BISIO_CHECK_UPDATES) reach in-shell helpers like _update_check.sh.
-# banner.sh re-sources the same file in its own subprocess; user env-exports
-# still win because every assignment uses the `: "${VAR=default}"` form.
-if [ -f "$CLAUDE_BISIO_DIR/bin/banner.config.sh" ]; then
-  . "$CLAUDE_BISIO_DIR/bin/banner.config.sh"
-fi
+# Shown on a bare `claude`, at most once a day, until the source line goes.
+function _claude_bisio_moved_notice() {
+  local state="${XDG_STATE_HOME:-$HOME/.local/state}/claude-bisio"
+  local stamp="$state/moved-notice"
+  local today
+  today=$(date +%Y-%m-%d)
+  [[ -f "$stamp" && "$(<"$stamp")" == "$today" ]] && return 0
+  mkdir -p "$state" 2>/dev/null && print -r -- "$today" >| "$stamp" 2>/dev/null
+  print -P "%F{208}%Bclaude-bisio is now a Claude Code plugin.%b%f Inside Claude, run:"
+  print -r -- "  /plugin install bisio --marketplace Evobaso-J/claude-bisio"
+  print -r -- "then remove the claude-bisio line from ~/.zshrc. Your Bisiodex carries over."
+  print
+}
 
-if [ -f "$CLAUDE_BISIO_DIR/bin/_update_check.sh" ]; then
-  . "$CLAUDE_BISIO_DIR/bin/_update_check.sh"
-fi
+# A shell that sourced the old plugin still has its alias; a function of the
+# same name would not parse over it.
+unalias claude 2>/dev/null
 
-function claude_with_banner() {
-  # Banner only on bare `claude` (no args) in an interactive TTY.
-  if [ $# -eq 0 ] && [ -t 0 ] && [ -t 1 ]; then
-    local banner="$CLAUDE_BISIO_DIR/bin/banner.sh"
-    if [ -x "$banner" ]; then
-      CLAUDE_BISIO_DIR="$CLAUDE_BISIO_DIR" "$banner"
-    fi
-    if command -v bisio_update_check >/dev/null 2>&1; then
-      bisio_update_check
-    fi
+function claude() {
+  if [[ $# -eq 0 && -t 0 && -t 1 ]]; then
+    _claude_bisio_moved_notice
   fi
   command claude "$@"
 }
 
-# Standalone banner - same gating as claude_with_banner, minus launching the CLI.
-function bisio() {
-  if [ $# -eq 0 ] && [ -t 0 ] && [ -t 1 ]; then
-    local banner="$CLAUDE_BISIO_DIR/bin/banner.sh"
-    if [ -x "$banner" ]; then
-      CLAUDE_BISIO_DIR="$CLAUDE_BISIO_DIR" "$banner"
-    fi
-  fi
-}
-
-# Speech-bubble next to a Bisio portrait. Forwards args (or stdin) as the message.
 function claudiosay() {
-  if [ -t 1 ]; then
-    local script="$CLAUDE_BISIO_DIR/bin/claudiosay.sh"
-    if [ -x "$script" ]; then
-      CLAUDE_BISIO_DIR="$CLAUDE_BISIO_DIR" "$script" "$@"
-    fi
-  fi
+  "$CLAUDE_BISIO_DIR/scripts/claudiosay.sh" "$@"
 }
-
-alias claude='claude_with_banner'
-# --- end Claude CLI banner setup ---

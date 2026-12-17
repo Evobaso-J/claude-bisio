@@ -1,0 +1,43 @@
+{
+  "name": "bisio",
+  "version": "1.4.1",
+  "description": "Claudio Bisio greets you in every Claude Code session: a portrait banner over the welcome logo, a collectible Bisiodex and /claudiosay.",
+  "author": { "name": "Evobaso-J" },
+  "homepage": "https://github.com/Evobaso-J/claude-bisio",
+  "repository": "https://github.com/Evobaso-J/claude-bisio",
+  "license": "MIT",
+  "keywords": ["banner", "fun", "bisio"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "reserve": {
+      "type": "number",
+      "title": "Rows kept free",
+      "description": "Rows kept free under the banner for the welcome logo and the prompt. Raise it if the banner pushes them off screen.",
+      "default": 4
+    },
+    "maxHeight": {
+      "type": "number",
+      "title": "Portrait max height",
+      "description": "Cap on the portrait's height in rows, so it does not fill tall terminals.",
+      "default": 35
+    },
+    "titleColor": {
+      "type": "string",
+      "title": "Title color",
+      "description": "Color of the CLAUDE-CODE / BISIO titles (hex or color name).",
+      "default": "#D97757"
+    },
+    "dexColor": {
+      "type": "string",
+      "title": "Bisiodex color",
+      "description": "Color of the Bisiodex progress line (hex or color name).",
+      "default": "#FFC367"
+    },
+    "counter": {
+      "type": "boolean",
+      "title": "Bisiodex",
+      "description": "Count pulls and track the collection. Off: random portraits, no progress line, no Hall of Fame.",
+      "default": true
+    }
+  }
+}

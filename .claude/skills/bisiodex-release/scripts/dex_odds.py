@@ -1,8 +1,8 @@
 """Bisiodex odds: tier shares, per-variant pull %, expected pulls to complete the dex.
 
-Usage: python3 -I dex_odds.py <banner.config.sh> [SLUG=WEIGHT ...]
-Extra SLUG=WEIGHT args add or override weights, to preview a proposal before editing the config.
-Tier thresholds mirror _bisio_hof_tiles_frag in bin/_counter.sh.
+Usage: python3 -I dex_odds.py <assets/bisio/weights.tsv> [SLUG=WEIGHT ...]
+Extra SLUG=WEIGHT args add or override weights, to preview a proposal before editing the list.
+Tier thresholds mirror tier() in hooks/hof.ts.
 """
 import math, re, sys
 
@@ -26,8 +26,8 @@ def expected_completion(ps):
 
 
 weights = {
-    m.group(1).lower(): int(m.group(2))
-    for m in re.finditer(r"^BISIO_WEIGHT_([A-Z]+)=(\d+)", open(sys.argv[1]).read(), re.M)
+    m.group(1): int(m.group(2))
+    for m in re.finditer(r"^([a-z0-9]+)\t(\d+)$", open(sys.argv[1]).read(), re.M)
 }
 for arg in sys.argv[2:]:
     slug, w = arg.split("=")

@@ -1,21 +1,16 @@
 # Debugging
 
 <!-- exodia:section:intro -->
-How to diagnose problems with the banner, counter, or install path. Start here when something breaks. **Before reattempting any SessionStart-hook or `/dev/tty`-based approach, read `architecture/decisions.jsonl` `a001` (current architecture) + `a008` (historical attempt log) and the linked `g002`–`g011` gotchas in this module.** That path was tried across five reverted commits; each failure mode is captured.
+How to diagnose the banner, the Bisiodex or the install. The zsh-era SessionStart-hook history (`a001`, `a008`, gotchas `g002`–`g011`) explains why classic settings hooks cannot draw a banner; a mod's `ui.render` hook is a different mechanism and does not inherit those failures.
 
 ## Local Environment Setup
 
 <!-- exodia:section:env-setup -->
-Requirements (see `README.md` § Requirements):
-- `zsh` (interactive)
-- `claude` on `$PATH`
-- `chafa` (mandatory; banner is silently skipped without it)
+- Claude Code with mod support (the `claude plugin test` command exists).
+- `claude --plugin-dir <repo>` to run the working copy; `claude --debug` for the debug log.
+- Optional: `bats`, `shellcheck`, ImageMagick (asset tests and dev scripts), Node 22.18+ (`scripts/*.mts`), `chafa` (shell `claudiosay` only).
 
-For test runs:
-- `bats` — see `.github/workflows/test.yml:14-17` for CI install (`sudo apt-get install -y bats shellcheck` on Ubuntu).
-- `shellcheck` — same source.
-
-State + cache locations (delete to reset): `${XDG_STATE_HOME:-$HOME/.local/state}/claude-bisio/` and `${XDG_CACHE_HOME:-$HOME/.cache}/claude-bisio/`.
+State to reset: the store key `dex` (`$.store`; a JSON file of the plugin's under Claude Code's config dir) and `${XDG_STATE_HOME:-$HOME/.local/state}/claude-bisio/` (Hall of Fame, legacy counts.txt).
 
 ## How to use this module
 
@@ -29,21 +24,14 @@ State + cache locations (delete to reset): `${XDG_STATE_HOME:-$HOME/.local/state
 ## Common Topics
 
 <!-- exodia:section:topics -->
-- **Banner does not render** — gating is strict: bare `claude` only, both stdin and stdout must be TTY. Pipes / non-TTY output skip silently. See `claude-bisio.plugin.zsh:7`.
-- **Banner bails on small terminals** — minimum 30 cols × 8 rows; below that → `_bisio_miss_and_exit` (records a miss). See `bin/banner.sh:60`.
-- **`/dev/tty` and stty errors leak to stderr** — must wrap in subshell: `size=$( (stty size < /dev/tty) 2>/dev/null )`. The shell's open-error fires before the redirect's `2>/dev/null` takes effect. → gotcha `g001`.
-- **Chafa missing** — banner silently skips via `_bisio_miss_and_exit`. `install.sh` provisions chafa per OS / package manager.
-- **Cache stale** — invalidates automatically on PNG bytes or flag string change. To force: `rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/claude-bisio"`.
-- **First-pull bias** — fresh state forces `01-main.png` regardless of weights, gated by `first-shown` sentinel (`bin/banner.sh:41-45`). Delete sentinel to reset that behavior.
-- **Counter test isolation** — bats tests source `bin/_counter.sh` after setting `XDG_STATE_HOME` and a fake `repo_dir` (see `tests/counter.bats:23-26`). Tests calling `bisio_record_pull` directly (not via `run`) preserve exported `BISIO_DEX_*` vars; tests asserting stdout/exit status use `run`.
-- **SessionStart-hook approach (do not retry)** — five commits (`cc1586c`..`c1d3f54`) attempted this and were reverted; per-commit attempt log lives in `architecture/decisions.jsonl` `a008`. Failure modes, each captured as a gotcha:
-  - SessionStart is non-blocking; `/dev/tty` writes from a background hook fight CC's ink-style TUI (duplicate prompt, banner clipped) → `g002`, `g009`
-  - Hook stdout is captured as model context (~1500–2000 tokens), no zero-token UI channel → `g003`
-  - No plugin lifecycle hooks (PostInstall / OnEnable / PluginActivate) exist → `g010`
-  - PowerShell hook entry on macOS triggers a CC-visible error → `g004`
-  - stty / tput open errors leak past `2>/dev/null` → `g001`
-  - Chafa tiering fixes content sizing, not placement → `g011`
-- **Forward paths if revisited** — three viable approaches in `architecture/decisions.jsonl` `a007` (port wrapper to bash/fish/PowerShell, accept token cost via `additionalContext`, or wait for upstream UI-only channel). Four explicitly rejected paths linked there.
+- **No banner at all** — check the plugin loaded: `claude plugin validate .` passes, `/plugin` lists `bisio`, and a hot-reloading session shows a dim line naming any hook that failed. `claude --debug` has `bisio: banner failed: …` for errors inside the banner job.
+- **Banner missing on a small terminal** — `chooseLayout` returns null under 30×8 cells or when no layout fits; that records a miss. Lower `reserve` / `maxHeight` in `/config` if it misses on a normal terminal.
+- **Banner pushes the prompt off screen** — raise `reserve`.
+- **Only the logo, no banner, on desktop / VS Code** — by design: `Raster` is terminal-only.
+- **Progress lost or doubled** — every write goes through `changeDex` with `ifVersion`; a raw `$.store.set` elsewhere would race. Legacy import runs only while the `dex` key is unset.
+- **Hall of Fame images broken** — the page needs its `hall-of-fame/` folder beside it; `$.fs.write` refuses pages over 4 MiB (gotcha `c1a2`).
+- **Validation errors after an edit** — `$` passed to a nested function (`c1a0`), an import in `types/index.d.ts` (`c1a1`), a missing `.ts` extension in an import (`c1a6`).
+- **A PNG will not decode** — `decodePng` supports non-interlaced 8/16-bit images only; re-save with `magick f -strip PNG32:f`.
 
 ## L3 Data
 
